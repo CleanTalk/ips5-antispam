@@ -10,6 +10,7 @@ use IPS\Helpers\Form\Editor;
 use IPS\IPS;
 use IPS\Login;
 use IPS\Member;
+use IPS\Output;
 use IPS\Output\UI\Comment as UIComment;
 use IPS\Request;
 use IPS\Session;
@@ -60,10 +61,30 @@ class Moderation extends UIComment
                     Form::floodCheck();
                 }
 
-                $guestName = $request->guest_name;
-                if ( is_string($value) ) {
-                    Application::moderateContent(strip_tags($value), $member, is_string($guestName) ? $guestName : null);
+                if ( !is_string($value) ) {
+                    return;
                 }
+
+                $guestName = $request->guest_name;
+                $blockMessage = Application::getContentBlockMessage(
+                    strip_tags($value),
+                    $member,
+                    is_string($guestName) ? $guestName : null
+                );
+                if ( $blockMessage === null ) {
+                    return;
+                }
+
+                // Match the reply form's native AJAX error response.
+                if ( $request->isAjax() ) {
+                    Output::i()->json([
+                        'type' => 'error',
+                        'message' => htmlspecialchars($blockMessage, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false),
+                    ]);
+                    return;
+                }
+
+                Output::i()->error($blockMessage, 'antispambycleantalk_blocked', 403, '');
             }),
         ];
     }

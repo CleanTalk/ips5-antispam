@@ -103,9 +103,17 @@ class Application extends \IPS\Application
 
     public static function moderateContent(string $message, Member $member, ?string $guestName = null): void
     {
+        $blockMessage = self::getContentBlockMessage($message, $member, $guestName);
+        if ( $blockMessage !== null ) {
+            Output::i()->error($blockMessage, 'antispambycleantalk_blocked', 403, '');
+        }
+    }
+
+    public static function getContentBlockMessage(string $message, Member $member, ?string $guestName = null): ?string
+    {
         $message = trim($message);
         if ( $message === '' ) {
-            return;
+            return null;
         }
 
         $result = self::spamCheck([
@@ -116,8 +124,10 @@ class Application extends \IPS\Application
         ]);
 
         if ( $result && isset($result->errno) && $result->errno == 0 && $result->allow == 0 ) {
-            Output::i()->error($result->comment, 'antispambycleantalk_blocked', 403, '');
+            return (string) $result->comment;
         }
+
+        return null;
     }
 
     public static function spamCheck($request_params, $reg_flag = false)
